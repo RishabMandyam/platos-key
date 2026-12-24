@@ -15,3 +15,7 @@ export PYTHONDONTWRITEBYTECODE=1
 ```
 
 [Results](results.json) are saved after each pair and tier. The 28–120% searches start from the previous capped winner. The curve gives best-found values. We extend the separate noise search from the same initialization because many initial runs miss the source ceiling. The verifier adds the curve among clips that pass both source ceilings and independently checks four headline stimuli. Each `.data/divisive-clips/*.npy` contains five clips in the same order as `original.npy` and the `starts` list. Layout is `[clip, channel, time, height, width]` at 30 fps, with zero-based indices.
+
+## Who else sees the edit?
+
+`who_sees_it.py` scores every 12% clip with all six models and adds a random edit with the same size and spectrum. Results are in `who_sees_it.json`. The model an edit was aimed at reacted most of all six in 59 of 60 clips.
