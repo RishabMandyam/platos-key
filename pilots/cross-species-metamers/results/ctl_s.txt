@@ -1,0 +1,6 @@
+cells 242 patch px 15 20
+  sridhar_2025 control blur 7.5um: [0.    0.004 0.001 0.002]
+  sridhar_2025 control blur 22um: [0.025 0.169 0.042 0.132]
+  sridhar_2025 control pixel noise sd .3: [0.001 0.001 0.001 0.001]
+  sridhar_2025 control pixel noise sd 1: [0.01  0.011 0.009 0.012]
+  sridhar_2025 control contrast x0.8: [0.084 0.134 0.109 0.151]

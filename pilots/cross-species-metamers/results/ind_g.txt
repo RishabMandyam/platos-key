@@ -1,0 +1,5 @@
+cells 41 patch px 16 21
+  goldin_2022_mouse: 'same to marmoset' pair -> [1.157 1.497]
+  goldin_2022_mouse: plain marmoset metamers -> [0.892 0.63  1.906 0.923]
+  goldin_2022_mouse: 'same to mouse' pair -> [0.917 0.691]
+  goldin_2022_mouse: plain mouse metamers -> [0.96  0.707 0.737 0.974]

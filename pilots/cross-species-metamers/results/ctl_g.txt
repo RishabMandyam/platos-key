@@ -1,0 +1,6 @@
+cells 41 patch px 16 21
+  goldin_2022_mouse control blur 7.5um: [0.003 0.007 0.003 0.006]
+  goldin_2022_mouse control blur 22um: [0.099 0.322 0.155 0.239]
+  goldin_2022_mouse control pixel noise sd .3: [0.002 0.001 0.002 0.001]
+  goldin_2022_mouse control pixel noise sd 1: [0.033 0.008 0.025 0.013]
+  goldin_2022_mouse control contrast x0.8: [0.337 0.38  0.366 0.328]

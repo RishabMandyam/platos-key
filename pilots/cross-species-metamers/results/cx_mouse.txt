@@ -1,0 +1,9 @@
+mouse A cells 48 from 4 recordings
+mouse B cells 48 from 4 recordings
+VIEWER mouse
+  pair made for marmoset  viewer cells A: metamer [0.122 0.172 0.174 0.108] | same-size noise [0.955 0.627 0.712 0.81 ]
+  pair made for marmoset  viewer cells B: metamer [0.174 0.275 0.236 0.156] | same-size noise [0.84  0.75  0.714 0.983]
+   centre pixel r [0.66 0.59 0.65 0.56]
+  pair made for mouse     viewer cells A: metamer [0.017 0.018 0.018 0.008] | same-size noise [1.099 0.702 0.618 0.846]
+  pair made for mouse     viewer cells B: metamer [0.026 0.027 0.033 0.013] | same-size noise [0.978 0.97  0.717 1.093]
+   centre pixel r [0.55 0.53 0.66 0.46]

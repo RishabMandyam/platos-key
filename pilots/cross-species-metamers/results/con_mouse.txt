@@ -1,0 +1,16 @@
+mouse A cells 48 from 4 recordings
+mouse B cells 48 from 4 recordings
+marmoset A cells 48 from 2 recordings
+marmoset B cells 48 from 1 recordings
+1 6 self [0.007 0.008] other [0.018 0.056]
+7 37 self [0.027 0.028] other [0.126 0.155]
+13 76 self [0.03  0.032] other [0.224 0.233]
+steps 13
+start mouse A [0.007 0.008]
+start mouse B [0.011 0.016]
+start marmoset A [0.018 0.056]
+start marmoset B [0.028 0.054]
+end mouse A [0.028 0.032]
+end mouse B [0.039 0.047]
+end marmoset A [0.238 0.241]
+end marmoset B [0.183 0.222]
