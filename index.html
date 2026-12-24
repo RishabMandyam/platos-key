@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Shared blind spots</title>
+  <title>Can you spot the difference?</title>
+  <meta name="description" content="Look at a film clip and an edited copy, then see what AI models of a mouse retina make of it.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -11,86 +12,89 @@
   <main>
     <header>
       <h1 data-text="title"></h1>
-      <div id="intro"></div>
-      <p class="muted" data-text="author"></p>
+      <p class="lede" data-text="intro"></p>
+      <p class="muted small" data-text="author"></p>
     </header>
     <p id="status" class="card" role="status"></p>
 
     <section id="game" class="card" hidden>
-      <h2 data-text="game.heading"></h2>
-      <div class="screens">
-        <figure><canvas id="original" width="16" height="18"></canvas><figcaption data-text="game.original"></figcaption></figure>
-        <figure><canvas id="altered" width="16" height="18"></canvas><figcaption data-text="game.altered"></figcaption></figure>
+      <div class="stepper">
+        <button id="prev" type="button">‹</button>
+        <strong id="exampleName"></strong>
+        <button id="next" type="button">›</button>
       </div>
+      <div class="swap">
+        <span class="muted small" data-text="game.swapLabel"></span>
+        <div class="segmented" id="which"></div>
+      </div>
+      <div class="screens hold" id="stage"></div>
       <div class="timeline" aria-hidden="true"><div id="playhead"></div></div>
-      <div class="playback">
+      <div class="row center">
         <button id="play" type="button"></button>
-        <label><input type="checkbox" id="slow"> <span data-text="game.slow"></span></label>
+        <label class="check"><input type="checkbox" id="slow"> <span data-text="game.slow"></span></label>
+        <div class="segmented" id="views" role="group"></div>
       </div>
-      <div class="controls">
-        <fieldset><legend data-text="game.kindLabel"></legend><div class="segmented" id="kinds"></div></fieldset>
-        <fieldset><legend data-text="game.builderLabel"></legend><div class="segmented" id="builders"></div></fieldset>
-        <fieldset><legend data-text="game.clipLabel"></legend>
-          <div class="stepper">
-            <button id="prev" type="button">‹</button>
-            <span id="clipName"></span>
-            <button id="next" type="button">›</button>
-          </div>
-        </fieldset>
-      </div>
-      <p class="muted" id="kindAbout"></p>
-      <p class="muted small" data-text="game.colours"></p>
+      <p class="muted small center" data-text="game.hold"></p>
 
-      <h3 id="question"></h3>
-      <p class="muted small" id="rule"></p>
-      <div id="guesses"></div>
-      <div class="row">
-        <button id="reveal" type="button" class="primary" data-text="game.reveal"></button>
-        <span class="muted small" id="hint" role="status"></span>
-      </div>
+      <h2 class="center" data-text="game.question"></h2>
+      <div class="segmented center" id="answers"></div>
+      <p class="muted small center" id="hint" role="status"></p>
+
       <div id="answer" hidden>
-        <p class="muted small"><span data-text="game.barsLabel"></span> (<span id="thresholdNote"></span>)</p>
+        <p id="youSaid" class="muted"></p>
+        <p class="verdict" id="verdict" aria-live="polite"></p>
+        <p class="muted small" data-text="game.scale"></p>
         <div id="answerBars"></div>
-        <p id="tally"></p>
-        <button id="nextAfter" type="button" data-text="game.next"></button>
+        <h3 data-text="game.copies"></h3>
+        <p class="muted small" data-text="game.stored"></p>
+        <div id="copyBars"></div>
+        <p id="rank"></p>
+        <div class="row">
+          <button id="nextAfter" type="button" class="primary" data-text="game.next"></button>
+          <button id="typical" type="button" data-text="game.typical"></button>
+          <button id="weakest" type="button" data-text="game.weakest"></button>
+        </div>
       </div>
+      <p class="muted small" data-text="pictureNote"></p>
     </section>
+
+    <p id="locked" class="muted center" data-text="game.locked" hidden></p>
 
     <section id="live" class="card" hidden>
       <h2 data-text="live.heading"></h2>
       <p data-text="live.intro"></p>
       <div class="workbench">
         <div>
-          <figure><canvas id="paint" width="16" height="18"></canvas><figcaption data-text="live.canvas"></figcaption></figure>
+          <div class="screens paint" id="canvasScreens"></div>
+          <fieldset><legend data-text="live.show"></legend><div class="segmented" id="shows"></div></fieldset>
+          <p class="muted small" id="diffNote" data-text="live.diffNote" hidden></p>
+          <fieldset><legend data-text="live.kind"></legend><div class="segmented" id="editKinds"></div></fieldset>
           <label class="slider">
-            <span><span data-text="live.blend"></span> <output id="blendValue"></output></span>
-            <input type="range" id="blend" min="0" max="100" value="0">
-            <span class="ends muted small"><span data-text="live.originalEnd"></span><span data-text="live.alteredEnd"></span></span>
+            <span><span data-text="live.strength"></span> <output id="strengthValue"></output></span>
+            <input type="range" id="strength" min="0" max="100" value="100">
+            <span class="ends muted small"><span data-text="live.none"></span><span data-text="live.full"></span></span>
           </label>
+        </div>
+        <div>
+          <p class="muted small" data-text="live.scores"></p>
+          <div id="liveBars" aria-live="polite"></div>
+          <p class="muted small" id="timing"></p>
           <fieldset><legend data-text="live.brush"></legend><div class="segmented" id="brushes"></div></fieldset>
           <button id="clear" type="button" data-text="live.clear"></button>
           <p class="muted small" data-text="live.paintNote"></p>
         </div>
-        <div>
-          <p class="muted small" data-text="live.scores"></p>
-          <div id="liveBars"></div>
-          <p class="muted small" id="timing"></p>
-        </div>
       </div>
-      <h3 data-text="live.traces"></h3>
-      <p class="muted small" data-text="live.tracesNote"></p>
-      <div id="traces"></div>
-      <p class="small" id="readout" data-text="live.hover"></p>
     </section>
 
-    <section class="card">
+    <section id="findings" class="card" hidden>
       <h2 data-text="findings.heading"></h2>
       <p class="lede" data-text="findings.lede"></p>
+      <div id="body"></div>
       <table id="table"></table>
       <p class="muted small" data-text="findings.tableNote"></p>
       <div id="more"></div>
-      <h3 data-text="findings.unknownHeading"></h3>
-      <ul id="unknown"></ul>
+      <h3 data-text="findings.limitsHeading"></h3>
+      <ul id="limits"></ul>
     </section>
 
     <footer>

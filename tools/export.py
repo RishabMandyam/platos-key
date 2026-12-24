@@ -2,6 +2,7 @@
 
 Run from the repository root:  .venv/bin/python site/tools/export.py
 Add --check DIR to also save PyTorch reference outputs for tools/check.mjs.
+Scoring follows research/divisive-clips/who_sees_it.py.
 """
 
 import argparse
@@ -14,20 +15,22 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "research/seed-control"))
+sys.path.insert(0, str(ROOT / "research/divisive-clips"))
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 from openretina.modules.layers.convolutions import compute_temporal_kernel
 
-from impostors import freeze_readout
-from train import CACHE, MOVIE, RESULTS, load_shipped
+from train import CACHE, MOVIE, load_shipped
 
+CLIPS = ROOT / ".data/divisive-clips"
+STORED = ROOT / "research/divisive-clips/who_sees_it.json"
 OUT = ROOT / "site/data"
-# Checkpoint name -> (id used on the page and in data files, label).
-MODELS = {"cnn": ("cnn1", "CNN 1"), "cnn_old": ("cnn2", "CNN 2"), "gru": ("cnn3", "CNN 3")}
-# To add a new kind of clip: add it here (files CACHE/<id>-<builder>-0.npz) and in content.js.
-SETS = ["smooth_large", "noise"]
+# Id used on the page -> checkpoint name.
+MODELS = {"cnn1": "cnn", "cnn2": "cnn_old", "cnn3": "gru"}
+COPIES = ["s17", "s29", "s41"]  # retrained copies of cnn1, shown from stored scores only
+TIER = "near"
 
 
 class Blob:
@@ -43,7 +46,7 @@ class Blob:
 
 
 def readout_parts(model, example):
-    """Per-neuron channel weights and spatial masks, as in impostors.freeze_readout."""
+    """Per-neuron channel weights and spatial masks."""
     channels, _, height, width = model.core(example).shape[1:]
     pixels = height * width
     feats, masks, biases = [], [], []
@@ -90,89 +93,113 @@ def layers(model, blob):
     return out
 
 
+def random_edit(x, original):
+    """Same as who_sees_it.py: same spectrum and size as the edit, random phases."""
+    axes = (2, 3, 4)
+    d = (x - original).numpy()
+    phase = np.angle(np.fft.fftn(np.random.default_rng(0).standard_normal(d.shape), axes=axes))
+    z = np.fft.ifftn(np.abs(np.fft.fftn(d, axes=axes)) * np.exp(1j * phase), axes=axes).real
+    z *= np.sqrt((d ** 2).mean(axes, keepdims=True) / (z ** 2).mean(axes, keepdims=True))
+    return original + torch.tensor(z).float()
+
+
+def quantize(delta):
+    scale = np.abs(delta).max((1, 2, 3, 4)) / 127
+    q = np.round(delta / scale[:, None, None, None, None]).astype(np.int8)
+    return q, scale
+
+
 @torch.no_grad()
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", type=Path)
     args = parser.parse_args()
     torch.set_num_threads(2)
-    warnings.filterwarnings("ignore", message="No data key provided")
+    warnings.filterwarnings("ignore")
     OUT.mkdir(parents=True, exist_ok=True)
-    results = json.loads(RESULTS.read_text())
-    starts = results["clip_start_frames"]
+    stored = json.loads(STORED.read_text())
 
-    models = {name: load_shipped(name).eval() for name in MODELS}
-    order = models["cnn"].readout.readout_keys()
+    models = {ident: load_shipped(name).eval() for ident, name in MODELS.items()}
+    order = models["cnn1"].readout.readout_keys()
     perf = torch.stack([torch.cat([m.data_info["pretrained_performance"][k].flatten() for k in order])
-                        for m in models.values()])
-    cells = torch.where(perf.amin(0) > 0.5)[0]
-    cells = cells[torch.randperm(len(cells), generator=torch.Generator().manual_seed(0))]
-    held = cells[1::2]
-    assert len(held) == results["cells"]["score"]
-
+                        for m in models.values()]).amin(0)
+    cells = torch.where(perf > 0.5)[0]
+    held = cells[torch.randperm(len(cells), generator=torch.Generator().manual_seed(0))][1::2]
+    with (CACHE / "responses.pkl").open("rb") as file:
+        records = pickle.load(file)
+    left = torch.tensor([records[k].session_kwargs["eye"] == "left"
+                         for k in order for _ in records[k].test_response])
     with MOVIE.open("rb") as file:
-        movie = torch.as_tensor(pickle.load(file)["test"], dtype=torch.float32)
-    clips = torch.stack([movie[:, s:s + 60] for s in starts])
+        movie = torch.as_tensor(pickle.load(file)["test"]).float()
+    scenes = torch.stack([movie[:, s:s + 150] for s in range(0, 750, 150)])
+    original = torch.tensor(np.load(CLIPS / "original.npy")).float()
 
-    blob, info, examples = Blob(), [], None
-    predict = {}
-    for name, (ident, label) in MODELS.items():
-        model = models[name]
-        predict[name] = freeze_readout(model, clips)
-        sd = predict[name](movie[None])[0].std(0) + 1e-3
-        base = predict[name](clips)
-        reference = torch.stack([((base - base.roll(i, 0)) / sd).square().mean(1) for i in (1, 2, 3)]).mean(0)
-        if examples is None:
-            # Three scoring neurons the first model finds most lively on these clips, shown as traces.
-            examples = torch.argsort(base[..., held].std(1).mean(0), descending=True)[:3]
-        feats, masks, bias = readout_parts(model, clips[:1])
+    def rate(model, x):  # left-eye recordings saw the mirrored movie
+        return torch.where(left, model(x.flip(-1)), model(x))[..., held]
+
+    blob, info = Blob(), []
+    for number, (ident, model) in enumerate(models.items(), 1):
+        sd = rate(model, scenes).flatten(0, 1).std(0) + 0.001
+        base = rate(model, original) / sd
+        reference = (base[:, None] - base).square().mean((2, 3)).sum(1) / 4
+        feats, masks, bias = readout_parts(model, original[:1])
         info.append({
-            "id": ident, "label": label, "cut": int(getattr(model.core, "_cut_first_n_frames", 0)),
+            "id": ident, "cut": int(getattr(model.core, "_cut_first_n_frames", 0)),
             "layers": layers(model, blob),
             "features": blob.add(feats[:, held].T), "masks": blob.add(masks[:, held].T),
-            "bias": blob.add(bias[held]), "sd": blob.add(sd[held]),
-            "reference": [float(v) for v in reference[:, held].mean(1)],
+            "bias": blob.add(bias[held]), "sd": blob.add(sd), "reference": reference.tolist(),
         })
     (OUT / "models.bin").write_bytes(b"".join(blob.parts))
 
     lo, hi = movie.amin((1, 2, 3)), movie.amax((1, 2, 3))
-    # Originals: int16. Altered clips: int8 difference from the original, one scale per clip.
-    step = float(clips.abs().max()) / 32767
-    original_q = np.round(clips.numpy() / step).astype("<i2")
+    # Originals: int16. Edits: int8 difference from the original, one scale per clip.
+    step = float(original.abs().max()) / 32767
+    original_q = np.round(original.numpy() / step).astype("<i2")
     (OUT / "originals.bin").write_bytes(original_q.tobytes())
-    original = original_q.astype(np.float32) * np.float32(step)
+    decoded = original_q.astype(np.float32) * np.float32(step)
+
+    examples, blobs = [], {"edits": [], "random": []}
+    for hidden in MODELS:
+        for aimed in MODELS:
+            if hidden == aimed:
+                continue
+            key = f"{hidden}-{aimed}-{TIER}"
+            x = torch.tensor(np.load(CLIPS / f"{key}.npy")).float()
+            edit_q, edit_scale = quantize(x.numpy() - decoded)
+            random_q, random_scale = quantize(random_edit(x, original).numpy() - decoded)
+            blobs["edits"].append(edit_q.tobytes())
+            blobs["random"].append(random_q.tobytes())
+            record = stored[key]
+            for clip in range(len(original)):
+                examples.append({
+                    "hidden": hidden, "aimed": aimed, "clip": clip,
+                    "editScale": float(edit_scale[clip]), "randomScale": float(random_scale[clip]),
+                    "scores": {m: round(v[clip], 4) for m, v in record["edit_pct"].items()},
+                    "randomScores": {m: round(v[clip], 4) for m, v in record["random_pct"].items()},
+                })
+    for name, parts in blobs.items():
+        (OUT / f"{name}.bin").write_bytes(b"".join(parts))
+
     manifest = {
         "shape": [2, 60, 18, 16], "fps": 30, "originalStep": step,
-        "lo": lo.tolist(), "hi": hi.tolist(), "starts": starts,
-        "neurons": int(len(held)), "examples": examples.tolist(),
-        "models": [{"id": i, "label": l} for i, l in MODELS.values()], "sets": {},
+        "lo": lo.tolist(), "hi": hi.tolist(), "neurons": int(len(held)),
+        "left": torch.where(left[held])[0].tolist(),
+        "models": list(MODELS), "copies": COPIES,
+        # "block" is the position of the example's frames in edits.bin and random.bin.
+        "examples": [dict(e, block=i) for i, e in enumerate(examples)],
     }
-    for kind in SETS:
-        manifest["sets"][kind] = {}
-        for name, (ident, _) in MODELS.items():
-            with np.load(CACHE / f"{kind}-{name}-0.npz") as bundle:
-                assert np.array_equal(bundle["original"], clips.numpy())
-                delta = bundle["impostor"] - original
-            scale = np.abs(delta).max((1, 2, 3, 4)) / 127
-            q = np.round(delta / scale[:, None, None, None, None]).astype(np.int8)
-            path = f"{kind}-{ident}.bin"
-            (OUT / path).write_bytes(q.tobytes())
-            batch = results["impostors"][kind][name]["batches"][0]
-            manifest["sets"][kind][ident] = {
-                "file": path, "scale": [float(s) for s in scale],
-                "published": {i: batch["held_pct"][o] for o, (i, _) in MODELS.items()},
-            }
     (OUT / "models.json").write_text(json.dumps(info, separators=(",", ":")))
     (OUT / "clips.json").write_text(json.dumps(manifest, separators=(",", ":")))
 
     if args.check:
         args.check.mkdir(parents=True, exist_ok=True)
-        x = torch.cat([clips[[0, 4, 9]]] + [torch.from_numpy(np.load(CACHE / f"{k}-{n}-0.npz")["impostor"][[2]])
-                                            for k in SETS for n in MODELS])
+        x = torch.cat([original[[0, 3]],
+                       torch.tensor(np.load(CLIPS / f"cnn3-cnn2-{TIER}.npy")[[0]]).float(),
+                       torch.tensor(np.load(CLIPS / f"cnn1-cnn3-{TIER}.npy")[[2]]).float()])
         x.numpy().astype("<f4").tofile(args.check / "inputs.bin")
-        for name, model in models.items():
-            model(x)[..., held].numpy().astype("<f4").tofile(args.check / f"{MODELS[name][0]}.bin")
-    print("frames out", predict["cnn"](clips[:1]).shape[1], "weights bytes", blob.size * 4)
+        for ident, model in models.items():
+            rate(model, x).numpy().astype("<f4").tofile(args.check / f"{ident}.bin")
+    print("examples", len(examples), "left-eye cells", int(left[held].sum()), "of", len(held))
 
 
 if __name__ == "__main__":

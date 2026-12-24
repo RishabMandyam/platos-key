@@ -19,6 +19,7 @@
       }
       return {
         id: m.id, neurons, channels, pixels, masks, where, cut: m.cut,
+        cells: Array.from({ length: neurons }, (_, n) => n),
         features: get(m.features), bias: get(m.bias), sd: get(m.sd), reference: m.reference,
         layers: m.layers.map((l) =>
           l.type === "mix"
@@ -93,14 +94,23 @@
     return { ...x, data: result, channels: layer.out };
   }
 
-  // clip: Float32Array [colour, frame, row, column]. Returns [time, neuron].
-  function run(model, clip) {
+  // Recordings from left eyes saw the movie mirrored left to right.
+  function mirror(clip) {
+    const out = new Float32Array(clip.length);
+    for (let row = 0; row < clip.length; row += W)
+      for (let x = 0; x < W; x++) out[row + x] = clip[row + W - 1 - x];
+    return out;
+  }
+
+  // clip: Float32Array [colour, frame, row, column], as the cells in `cells` saw it.
+  // Returns [time, index into cells].
+  function run(model, clip, cells = model.cells) {
     let x = { data: clip, channels: C, frames: T, h: H, w: W };
     for (const layer of model.layers) x = layer.type === "mix" ? mix(layer, x) : conv(layer, x);
-    const { neurons, channels, pixels, masks, where, features, bias } = model;
+    const { channels, pixels, masks, where, features, bias } = model;
     const times = x.frames - model.cut;
-    const result = new Float32Array(times * neurons);
-    for (let n = 0; n < neurons; n++) {
+    const result = new Float32Array(times * cells.length);
+    cells.forEach((n, k) => {
       const list = where[n];
       for (let t = 0; t < times; t++) {
         let sum = bias[n];
@@ -111,46 +121,54 @@
             pooled += masks[n * pixels + list[j]] * x.data[base + list[j]];
           sum += features[n * channels + c] * pooled;
         }
-        result[t * neurons + n] = sum > 30 ? sum : Math.log1p(Math.exp(sum));
+        result[t * cells.length + k] = sum > 30 ? sum : Math.log1p(Math.exp(sum));
       }
-    }
+    });
     return result;
   }
 
-  // Squared response change as a percentage of the change to an unrelated clip.
-  function score(model, clipIndex, response, original) {
-    const { neurons, sd } = model;
+  // Summed squared change over some cells, each scaled by its variation over the test scenes.
+  function change(model, response, original, cells = model.cells) {
     let total = 0;
     for (let n = 0; n < response.length; n++) {
-      const d = (response[n] - original[n]) / sd[n % neurons];
+      const d = (response[n] - original[n]) / model.sd[cells[n % cells.length]];
       total += d * d;
     }
-    return (100 * total) / response.length / model.reference[clipIndex];
+    return total;
   }
 
-  const api = { load, run, score };
+  // Mean squared change as a percentage of the change to the other clips.
+  const percent = (model, clipIndex, total, times) =>
+    (100 * total) / (times * model.neurons) / model.reference[clipIndex];
+
+  // Split the cells by which way round they saw the movie.
+  function sides(model, left) {
+    const mirrored = new Set(left);
+    return [model.cells.filter((n) => !mirrored.has(n)), left];
+  }
+
+  const api = { load, run, change, percent, mirror, sides };
   globalThis.Retina = api;
 
-  // Each worker holds one network, so the three run side by side.
+  // Each worker holds one network and one side, so all of them can run at once.
   if (typeof WorkerGlobalScope !== "undefined" && globalThis instanceof WorkerGlobalScope) {
-    let model, examples;
+    let model, cells, flipped;
     const originals = new Map(); // clip index -> response to the untouched clip
     globalThis.onmessage = ({ data }) => {
       if (data.type === "load") {
         model = load(data.info, data.weights)[data.index];
-        examples = data.examples;
+        cells = sides(model, data.left)[data.side];
+        flipped = data.side === 1;
         return;
       }
-      const began = performance.now();
-      if (!originals.has(data.clip)) originals.set(data.clip, run(model, data.original));
+      const see = (clip) => run(model, flipped ? mirror(clip) : clip, cells);
+      if (!originals.has(data.clip)) originals.set(data.clip, see(data.original));
       const base = originals.get(data.clip);
-      const response = run(model, data.input);
-      const pick = (a, n) => Array.from({ length: a.length / model.neurons }, (_, t) => a[t * model.neurons + n]);
+      const response = see(data.input);
       globalThis.postMessage({
         id: data.id,
-        score: score(model, data.clip, response, base),
-        traces: examples.map((n) => ({ original: pick(base, n), now: pick(response, n) })),
-        ms: performance.now() - began,
+        total: change(model, response, base, cells),
+        times: response.length / cells.length,
       });
     };
   }
