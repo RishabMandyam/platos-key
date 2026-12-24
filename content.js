@@ -1,0 +1,103 @@
+// Every word on the page lives here. Numbers in `findings` come from FINDINGS.md.
+window.TEXT = {
+  title: "Do AI models of the same retina share blind spots?",
+  intro: [
+    "Three AI models learned to imitate the same 3,144 nerve cells from mouse retinas. Show them a film, and each predicts how those cells would respond.",
+    "Now take a movie clip and alter it so that one model barely notices. Do the others notice?",
+  ],
+  author: "By [author name]",
+
+  clipKinds: {
+    smooth_large: { name: "Looks like a movie", about: "The real clip with a smooth change added. You can see the difference; the chosen model was meant not to." },
+    noise: { name: "Looks like static", about: "Built starting from random noise, then adjusted until the chosen model responds almost as it does to the real clip." },
+  },
+
+  loading: "Loading three small networks…",
+  loadError: "The data did not load. This page has to be served over http (not opened as a file), in a current browser.",
+
+  game: {
+    heading: "Guess who notices",
+    kindLabel: "Altered clip",
+    builderLabel: "Model to fool",
+    clipLabel: "Clip",
+    clipName: (n, total) => `${n} of ${total}`,
+    previous: "Previous clip",
+    next: "Next clip",
+    original: "Original clip",
+    altered: "Altered clip",
+    pause: "Pause",
+    play: "Play",
+    slow: "Slow motion",
+    colours: "Mice see green and ultraviolet light. Ultraviolet is drawn here as magenta. Each clip lasts 2 seconds; the models are scored on the second half, using the first half as lead-in.",
+    question: (builder) => `This clip was altered to fool ${builder}. Will the other two notice?`,
+    rule: (limit) => `For this game, a model “notices” if its predicted activity changes by more than ${limit}%. 100% is as big as the change to a completely different clip.`,
+    yes: "Will notice",
+    no: "Won’t notice",
+    reveal: "Show answer",
+    pickFirst: "Make a guess for both models first.",
+    working: "Running the models…",
+    builtTag: "the one being fooled",
+    right: "You guessed right",
+    wrong: "You guessed wrong",
+    noticed: "noticed",
+    missed: "did not notice",
+    tally: (right, total) => `Your score: ${right} of ${total} guesses right.`,
+    barsLabel: "Change in predicted activity",
+    threshold: (limit) => `line marks ${limit}%`,
+  },
+
+  live: {
+    heading: "Try it yourself",
+    intro: "The three models run right here in your browser. Slide from the original clip towards the altered one, or paint on the picture, and watch them react. It uses the clip chosen above.",
+    blend: "Mix in the altered clip",
+    originalEnd: "original",
+    alteredEnd: "altered",
+    canvas: "Your clip. Drag on it to paint.",
+    brush: "Brush",
+    brushes: { brighter: "Brighter", darker: "Darker", green: "Green", uv: "Ultraviolet" },
+    clear: "Clear paint",
+    paintNote: "Paint stays in place for the whole clip.",
+    scores: "Change from the original clip",
+    traces: "Three example nerve cells",
+    tracesNote: "Predicted activity over the scored second. Grey: original clip. Blue: your clip. Each row is the same cell in all three models, on its own vertical scale.",
+    cell: (n) => `Cell ${n}`,
+    readout: (t, a, b) => `${t.toFixed(2)} s · original ${a.toFixed(2)} · yours ${b.toFixed(2)}`,
+    hover: "Hover or tap a graph to read values.",
+    timing: (ms) => `Last update took ${Math.round(ms)} ms.`,
+  },
+
+  findings: {
+    heading: "What we found",
+    lede: "On movie-like clips, what fools one model very nearly fools all of them. On static-like clips, they often part ways.",
+    columns: ["Altered clip", "Model it was built to fool", "The other two models", "Random change of the same size"],
+    rows: [
+      ["Movie-like, small change", "0.02%", "0.4%", "15%"],
+      ["Movie-like, larger change", "0.1%", "1.7%", "59%"],
+      ["Built from noise", "0.6%", "24%", "168%"],
+    ],
+    tableNote: "Average change in predicted activity over 12 clips, measured on nerve cells that were not used to make the altered clip. 100% means as different as an unrelated clip. This page shows the larger movie-like change and the noise-built clips.",
+    more: [
+      "The three models were fitted to the same 3,144 mouse retinal neurons and predict them about equally well (mean test correlation 0.49, 0.50 and 0.52). All three are convolutional neural networks. CNN 3 is the larger one.",
+      "Is it the design, or just the training run? We trained three fresh copies of CNN 1 (test correlation 0.66, against 0.68 for the original). On noise-built clips, other copies of the same design changed by 10% and other designs by 26%, in the same order for all 12 clips. The gap depends on the direction of the comparison, so design is not the whole story.",
+      "Passing such clips between models is an established method, used with human brain scans and mouse visual cortex. We found no earlier use on models of the same retinal neurons.",
+    ],
+    unknownHeading: "What we don’t know",
+    unknown: [
+      "No real retina has seen these altered clips. Everything here is what the models predict.",
+      "All clips come from a single 25-second movie.",
+      "The movie-like clips were built only to fool one model, not to split the models apart. A clip that looks natural and still divides them may exist. That is the next test.",
+    ],
+  },
+
+  about: {
+    heading: "About this page",
+    method: (neurons) => `The networks here are exact exports of the published ones, limited to the ${neurons} well-predicted nerve cells that were set aside for scoring. Clips are stored in a slightly compressed form, so scores can differ from the research code by up to about 0.2 percentage points.`,
+    credit: [
+      "Models and software: ", { text: "openretina", href: "https://github.com/open-retina/open-retina" },
+      ". Recordings and movie: ", { text: "Höfling et al. 2024, eLife", href: "https://elifesciences.org/articles/86860" },
+      ". The models and clips on this page are derived from openretina’s ",
+      { text: "released checkpoints and data", href: "https://huggingface.co/datasets/open-retina/open-retina" },
+      " and are shared under the same licence, ", { text: "CC BY-SA 4.0", href: "https://creativecommons.org/licenses/by-sa/4.0/" }, ".",
+    ],
+  },
+};

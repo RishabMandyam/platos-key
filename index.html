@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Shared blind spots</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1 data-text="title"></h1>
+      <div id="intro"></div>
+      <p class="muted" data-text="author"></p>
+    </header>
+    <p id="status" class="card" role="status"></p>
+
+    <section id="game" class="card" hidden>
+      <h2 data-text="game.heading"></h2>
+      <div class="screens">
+        <figure><canvas id="original" width="16" height="18"></canvas><figcaption data-text="game.original"></figcaption></figure>
+        <figure><canvas id="altered" width="16" height="18"></canvas><figcaption data-text="game.altered"></figcaption></figure>
+      </div>
+      <div class="timeline" aria-hidden="true"><div id="playhead"></div></div>
+      <div class="playback">
+        <button id="play" type="button"></button>
+        <label><input type="checkbox" id="slow"> <span data-text="game.slow"></span></label>
+      </div>
+      <div class="controls">
+        <fieldset><legend data-text="game.kindLabel"></legend><div class="segmented" id="kinds"></div></fieldset>
+        <fieldset><legend data-text="game.builderLabel"></legend><div class="segmented" id="builders"></div></fieldset>
+        <fieldset><legend data-text="game.clipLabel"></legend>
+          <div class="stepper">
+            <button id="prev" type="button">‹</button>
+            <span id="clipName"></span>
+            <button id="next" type="button">›</button>
+          </div>
+        </fieldset>
+      </div>
+      <p class="muted" id="kindAbout"></p>
+      <p class="muted small" data-text="game.colours"></p>
+
+      <h3 id="question"></h3>
+      <p class="muted small" id="rule"></p>
+      <div id="guesses"></div>
+      <div class="row">
+        <button id="reveal" type="button" class="primary" data-text="game.reveal"></button>
+        <span class="muted small" id="hint" role="status"></span>
+      </div>
+      <div id="answer" hidden>
+        <p class="muted small"><span data-text="game.barsLabel"></span> (<span id="thresholdNote"></span>)</p>
+        <div id="answerBars"></div>
+        <p id="tally"></p>
+        <button id="nextAfter" type="button" data-text="game.next"></button>
+      </div>
+    </section>
+
+    <section id="live" class="card" hidden>
+      <h2 data-text="live.heading"></h2>
+      <p data-text="live.intro"></p>
+      <div class="workbench">
+        <div>
+          <figure><canvas id="paint" width="16" height="18"></canvas><figcaption data-text="live.canvas"></figcaption></figure>
+          <label class="slider">
+            <span><span data-text="live.blend"></span> <output id="blendValue"></output></span>
+            <input type="range" id="blend" min="0" max="100" value="0">
+            <span class="ends muted small"><span data-text="live.originalEnd"></span><span data-text="live.alteredEnd"></span></span>
+          </label>
+          <fieldset><legend data-text="live.brush"></legend><div class="segmented" id="brushes"></div></fieldset>
+          <button id="clear" type="button" data-text="live.clear"></button>
+          <p class="muted small" data-text="live.paintNote"></p>
+        </div>
+        <div>
+          <p class="muted small" data-text="live.scores"></p>
+          <div id="liveBars"></div>
+          <p class="muted small" id="timing"></p>
+        </div>
+      </div>
+      <h3 data-text="live.traces"></h3>
+      <p class="muted small" data-text="live.tracesNote"></p>
+      <div id="traces"></div>
+      <p class="small" id="readout" data-text="live.hover"></p>
+    </section>
+
+    <section class="card">
+      <h2 data-text="findings.heading"></h2>
+      <p class="lede" data-text="findings.lede"></p>
+      <table id="table"></table>
+      <p class="muted small" data-text="findings.tableNote"></p>
+      <div id="more"></div>
+      <h3 data-text="findings.unknownHeading"></h3>
+      <ul id="unknown"></ul>
+    </section>
+
+    <footer>
+      <h2 data-text="about.heading"></h2>
+      <p id="method"></p>
+      <p id="credit"></p>
+    </footer>
+  </main>
+  <script src="content.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
