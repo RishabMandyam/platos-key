@@ -17,3 +17,5 @@ Both scripts expect these files in the working directory, from https://huggingfa
 | `sub.h5` | `euler_lab/hoefling_2024/responses/rgc_natsim_subset_only_naturalspikes_2024-08-14.h5` |
 
 Python 3.12 with `openretina==1.1.1`. Pilot scale: 8 clips, 1 optimisation run per clip.
+
+Known problems, kept here for the record: `gru.ckpt` has recurrence switched off, so it is a larger CNN. `real.py` does not mirror the movie for left-eye recordings and is replaced by `research/recorded-check/check.py`.

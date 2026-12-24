@@ -4,19 +4,25 @@ Newest first. Every entry says what was tested, what happened, and how sure we a
 
 ## Lead idea: do AI models of the same eye share blind spots?
 
-Three neural networks (two CNN versions, one GRU) were fitted by the openretina project to the same 3,144 mouse retinal neurons. They predict those neurons about equally well (mean test correlation 0.68, 0.69, 0.70 on 1,396 well-fitted cells) and agree with each other on natural movies (0.90 to 0.92).
+Three neural networks were fitted by the openretina project to the same 3,144 mouse retinal neurons. They predict those neurons about equally well (mean test correlation 0.49, 0.50 and 0.52 over all cells). All three are convolutional networks; "CNN 3" is the larger one, which openretina labels `gru` although its recurrent layer is switched off.
 
-**2026-12-24, pilot, 8 clips.** An impostor clip was built from noise so that one network responds as if it were the original. 100% means "as different as an unrelated clip". Scored on neurons not used to build the impostor.
+**2026-12-24, pilot, 8 clips. Survived review, with limits.** An impostor clip was built from noise so that one network responds as if it were the original. 100% means "as different as an unrelated clip" (squared response change). Scored on neurons not used to build the impostor.
 
-| Built to fool | CNN 1 sees | CNN 2 sees | GRU sees |
+| Built to fool | CNN 1 sees | CNN 2 sees | CNN 3 sees |
 |---|---:|---:|---:|
 | CNN 1 | 4% | 43% | 39% |
 | CNN 2 | 27% | 7% | 48% |
-| GRU | 54% | 77% | 9% |
+| CNN 3 | 54% | 76% | 9% |
 
-**2026-12-24, pilot, 2 recordings.** On recorded responses to a held-out 25 s natural movie, the networks are further from the real neurons when they disagree with each other. Rank correlation after controlling for response size: 0.19 (52 cells) and 0.29 (31 cells); the largest value from time-shifted controls was 0.07 and 0.09.
+The gap appeared for every one of the 8 clips. With a stricter reference (all seven other clips), the ranges are 3 to 7% for the network that was fooled and 21 to 67% for the others.
 
-Not yet known: whether two training runs of one design disagree just as much; whether the effect holds for natural-looking clips; whether it holds across all 67 recordings; whether disagreement beats simpler warning signs. Code: `pilots/twin-blind-spots/`.
+Not yet known: whether two training runs of one design disagree just as much, and whether the effect holds for natural-looking clips. Transfer of such clips between models is an established method (human fMRI, mouse cortex); no earlier use on models of the same retinal neurons was found. Code: `pilots/twin-blind-spots/`. Review: `reviews/round-1.md`.
+
+## Did not hold up: model disagreement as a warning sign
+
+**2026-12-24.** The pilot suggested that when the networks disagree, they are further from the real neurons (partial rank correlation 0.19 and 0.29 in two recordings). An independent check on all 67 recordings and all 3,144 cells found that this is not useful as a warning. Disagreement tracks error (0.10), but the size of the predicted response does so better (0.22), and adding disagreement to simple signals made the prediction of error slightly worse. After controlling for six simple signals, almost nothing is left (0.01, 95% interval 0.00 to 0.02).
+
+The pilot's own measure stays positive in all 67 recordings (mean 0.18), but it keeps only cells chosen by test performance and controls only for response size. All recordings share the same five test scenes, so 67 out of 67 is weaker evidence than it sounds. The pilot also forgot to mirror the movie for left-eye recordings; neither of its two recordings gave wrong model scores, but 23 of the 67 would have. Code: `research/recorded-check/`.
 
 ## Ruled out: images a mouse cannot tell apart but a marmoset can
 
