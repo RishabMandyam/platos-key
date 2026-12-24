@@ -6,7 +6,7 @@ Newest first. Every entry says what was tested, what happened, and how sure we a
 
 Several neural networks were fitted to the same 3,144 mouse retinal neurons. They predict those neurons about equally well (mean test correlation 0.49, 0.50 and 0.52 over all cells for the three published ones) and agree with each other on natural movies (about 0.9). All are convolutional networks. "CNN 3" is the larger one, which openretina labels `gru` although its recurrent layer is switched off. Three more are copies of CNN 1 that we retrained from different random seeds.
 
-**2026-12-24, 5 clips in 6 directions, scores recomputed independently.** Each edit was built to be hidden from one model and seen by another, at 12% of the clip's contrast. The original and edited clips are hard to tell apart by eye. 100% means "as different as an unrelated clip" (squared response change), scored on neurons not used to build the edit. Medians over 5 clips:
+**2026-12-24, 5 clips in 6 directions, scores recomputed independently.** Each edit was built to be hidden from one model and seen by another, at 12% of the clip's contrast. The original and edited clips are hard to tell apart by eye. 100% means "as different as another clip from the same movie" (squared response change), scored on neurons not used to build the edit. Medians over 5 clips:
 
 | Hidden from | Aimed at | Hidden model | Aimed-at model | Third published model | Retrained copies of CNN 1 |
 |---|---|---:|---:|---:|---:|
