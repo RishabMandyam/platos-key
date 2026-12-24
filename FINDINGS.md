@@ -2,27 +2,34 @@
 
 Newest first. Every entry says what was tested, what happened, and how sure we are.
 
-## Lead idea: when do AI models of the same eye stop agreeing?
+## Lead finding: a tiny edit that only one AI model of the retina reacts to
 
-Three neural networks were fitted by the openretina project to the same 3,144 mouse retinal neurons and predict them about equally well (mean test correlation 0.49, 0.50 and 0.52 over all cells). All are convolutional networks. "CNN 3" is the larger one, which openretina labels `gru` although its recurrent layer is switched off.
+Several neural networks were fitted to the same 3,144 mouse retinal neurons. They predict those neurons about equally well (mean test correlation 0.49, 0.50 and 0.52 over all cells for the three published ones) and agree with each other on natural movies (about 0.9). All are convolutional networks. "CNN 3" is the larger one, which openretina labels `gru` although its recurrent layer is switched off. Three more are copies of CNN 1 that we retrained from different random seeds.
 
-An impostor is a clip changed so that one network barely notices. The question is whether the other networks notice. 100% means "as different as an unrelated clip" (squared response change), scored on neurons not used to build the impostor.
+**2026-12-24, 5 clips in 6 directions, scores recomputed independently.** Each edit was built to be hidden from one model and seen by another, at 12% of the clip's contrast. The original and edited clips are hard to tell apart by eye. 100% means "as different as an unrelated clip" (squared response change), scored on neurons not used to build the edit. Medians over 5 clips:
 
-**2026-12-24, 12 clips, scores recomputed independently.**
+| Hidden from | Aimed at | Hidden model | Aimed-at model | Third published model | Retrained copies of CNN 1 |
+|---|---|---:|---:|---:|---:|
+| CNN 1 | CNN 2 | 0.6% | 28% | 1.3% | 0.7% |
+| CNN 1 | CNN 3 | 0.5% | 25% | 1.5% | 0.8 to 0.9% |
+| CNN 2 | CNN 1 | 0.6% | 15% | 5.5% | 6 to 8% |
+| CNN 2 | CNN 3 | 0.6% | 26% | 2.3% | 1.8 to 2.2% |
+| CNN 3 | CNN 1 | 0.6% | 16% | 7.5% | 5 to 10% |
+| CNN 3 | CNN 2 | 0.6% | 27% | 1.8% | 1.6 to 2.0% |
 
-| Impostor | The network it was built on | The other two networks | Same-size random change |
-|---|---:|---:|---:|
-| Movie-like, small change | 0.02% | 0.4% | 15% |
-| Movie-like, larger change | 0.1% | 1.7% | 59% |
-| Built from noise | 0.6% | 24% | 168% |
+A random edit of the same size and spectrum moves the aimed-at model by about 0.9%. The strongest clip moves CNN 2 by 111% and CNN 3 by 0.5%. Using smoother edits gives larger effects (median 36%). The aimed-at model reacted most of all six in 59 of 60 clips.
 
-**What this says.** On movie-like clips the networks share most of their blind spots: what fools one very nearly fools all. On noise-like clips they part ways. This replaces the pilot's simpler claim that each network has its own blind spots.
+**What this says.** Models that look interchangeable on ordinary tests each react strongly to small changes that the others ignore. Retraining matters less than design: between copies of one design the median is 6.5%, against 25% between designs. Because five of six models usually ignore an edit, the odd one out is probably wrong, but only a real retina can settle that.
 
-**Training run or design?** Three fresh copies of CNN 1, trained from different random seeds, reached 0.66 test correlation (shipped: 0.68). On noise-built clips, other copies of the same design changed by 10% and other designs by 26%, in the same order for all 12 clips. The gap depends on direction, so "design" is not the whole story.
+**Could it be settled?** Using the noise in the recorded repeats, about 5 to 7 repeats per clip should be enough to tell two models apart on the three best clips. This assumes the predicted change carries over to a new retina.
 
-**Limits.** All clips come from one 25-second movie. No real retina has seen the impostors. The movie-like clips were not built to split the networks, only to fool one, so a clip that is both natural-looking and divisive may still exist. That is the next test.
+**Limits.** Five clips from one 25-second movie. "Looks natural" was judged by contrast, gradients and spectra, which can miss small artificial structure. No real retina has seen the edits. Small edits that fool neural networks are a well-known effect in image recognition, and adversarial images built from models of monkey V4 have been shown to real neurons. No earlier use for splitting models of the same retinal neurons was found.
 
-The earlier 8-clip pilot is in `pilots/twin-blind-spots/`, the current test in `research/seed-control/`, and the review in `reviews/round-1.md`. Transfer of such clips between models is an established method (human fMRI, mouse cortex); no earlier use on models of the same retinal neurons was found.
+Code: `research/divisive-clips/`. Review: `reviews/round-2.md`.
+
+## Replaced: "models share their blind spots on movie-like clips"
+
+**2026-12-24.** Edits built only to fool one model also nearly fooled the others when they were smooth (1.7% change, against 59% for a random edit of the same size), but not when built from noise (24%). The numbers hold and were recomputed. The conclusion did not: an edit aimed at splitting the models finds large differences very close to the original clip. Code: `research/seed-control/`. The first 8-clip pilot is in `pilots/twin-blind-spots/`.
 
 ## Did not hold up: model disagreement as a warning sign
 
