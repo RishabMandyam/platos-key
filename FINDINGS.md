@@ -2,30 +2,34 @@
 
 Newest first. Every entry says what was tested, what happened, and how sure we are.
 
-## Lead finding: a tiny edit that only one AI model of the retina reacts to
+## Lead finding: small movie edits make AI models of the same retinal cells disagree
 
-Several neural networks were fitted to the same 3,144 mouse retinal neurons. They predict those neurons about equally well (mean test correlation 0.49, 0.50 and 0.52 over all cells for the three published ones) and agree with each other on natural movies (about 0.9). All are convolutional networks. "CNN 3" is the larger one, which openretina labels `gru` although its recurrent layer is switched off. Three more are copies of CNN 1 that we retrained from different random seeds.
+Several neural networks were fitted to the same 3,144 mouse retinal neurons. The three published ones predict those neurons about equally well (mean test correlation 0.49, 0.50 and 0.52 over all cells) and agree with each other on natural movies (about 0.9). All are convolutional networks. "CNN 3" is the larger one, which openretina labels `gru` although its recurrent layer is switched off. Three more are copies of CNN 1 that we retrained from different random seeds.
 
-**2026-12-24, 5 clips in 6 directions, scores recomputed independently.** Each edit was built to be hidden from one model and seen by another, at 12% of the clip's contrast. The original and edited clips are hard to tell apart by eye. 100% means "as different as another clip from the same movie" (squared response change), scored on neurons not used to build the edit. Medians over 5 clips:
+Each edit was built to be hidden from one model and seen by another, at 12% of the clip's contrast. 100% means "as different as another natural clip" (squared response change), scored on neurons not used to build the edit.
 
-| Hidden from | Aimed at | Hidden model | Aimed-at model | Third published model | Retrained copies of CNN 1 |
-|---|---|---:|---:|---:|---:|
-| CNN 1 | CNN 2 | 0.6% | 28% | 1.3% | 0.7% |
-| CNN 1 | CNN 3 | 0.5% | 25% | 1.5% | 0.8 to 0.9% |
-| CNN 2 | CNN 1 | 0.6% | 15% | 5.5% | 6 to 8% |
-| CNN 2 | CNN 3 | 0.6% | 26% | 2.3% | 1.8 to 2.2% |
-| CNN 3 | CNN 1 | 0.6% | 16% | 7.5% | 5 to 10% |
-| CNN 3 | CNN 2 | 0.6% | 27% | 1.8% | 1.6 to 2.0% |
+**2026-12-24, 15 new scenes, 90 edits, scores recomputed independently.**
 
-A random edit of the same size and spectrum moves the aimed-at model by about 0.9%. The strongest clip moves CNN 2 by 111% and CNN 3 by 0.5%. Using smoother edits gives larger effects (median 36%). The aimed-at model reacted most of all six in 59 of 60 clips.
+| Reaction | Median over scenes | 95% interval over scenes |
+|---|---:|---:|
+| Model the edit is hidden from | 0.5% | 0.5 to 0.6% |
+| Model the edit is aimed at | 21% | 8 to 38% |
+| Aimed-at model, random edit of the same size | 1.3% | 0.1 to 1.4% |
+| Aimed-at model, between retrained copies of one design | 7% | 4 to 8% |
 
-**What this says.** Models that look interchangeable on ordinary tests each react strongly to small changes that the others ignore. Retraining matters less than design: between copies of one design the median is 6.5%, against 25% between designs. Because five of six models usually ignore an edit, the odd one out is probably wrong, but only a real retina can settle that.
+The size of the effect depends heavily on the scene: scene medians run from 4% to 100%. The hidden model stayed below 1% in all 90 edits, and the aimed-at model moved more than 10% in 62 of 90. It reacted most of all six models in 89 of 90. The first test, on 5 other clips, gave a median of 25% and a strongest case of 111% against 0.5%.
+
+**What this says.** Models that look interchangeable on ordinary tests can disagree sharply about small changes. The other models usually react a little, not zero: all five stayed below 1% in only 10 of 90 edits. The vote of the other models does not show who is right, because they share training data and design. Only a real retina can settle that.
+
+**Two side results.** The classic, simpler kind of retina model (linear-nonlinear) was moved about half as much by edits built against it (10%, against 19% for the typical network), but it also predicts the neurons less well (0.40 against 0.69 on the well-fitted cells). Averaging all six networks helps somewhat (13%), even when the edit is built against the average.
 
 **Could it be settled?** Using the noise in the recorded repeats, about 5 to 7 repeats per clip should be enough to tell two models apart on the three best clips. This assumes the predicted change carries over to a new retina.
 
-**Limits.** Five clips from one 25-second movie. "Looks natural" was judged by contrast, gradients and spectra, which can miss small artificial structure. No real retina has seen the edits. Small edits that fool neural networks are a well-known effect in image recognition, and adversarial images built from models of monkey V4 have been shown to real neurons. No earlier use for splitting models of the same retinal neurons was found.
+**What is and is not new.** Building stimuli that make models disagree is an established idea. Prince et al. 2026 (bioRxiv 10.64898/2026.08.16.745063) showed such images to neurons in monkey visual cortex, and Cowley et al. 2023 (PMC10690296) showed adversarial images to monkey V4 neurons. New here, as far as we found: doing it for models of the same mouse retinal cells, with small capped edits to natural movies, one model held still, and controls for random edits, retraining, a classic model and averaging.
 
-Code: `research/divisive-clips/`. Review: `reviews/round-2.md`.
+**Limits.** No real retina has seen the edits. Edits are hard to spot by eye in our own viewing, but we did not test people. "Looks natural" was judged by contrast, gradients and spectra. All scenes come from one stimulus library. It is not confirmed which scenes CNN 2 was trained on.
+
+Code: `research/divisive-clips/` (first 5 clips), `research/replication/` (15 scenes). Reviews: `reviews/round-2.md`, `reviews/round-3.md`.
 
 ## Replaced: "models share their blind spots on movie-like clips"
 
