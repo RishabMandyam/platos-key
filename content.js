@@ -4,23 +4,17 @@
   const numbers = {
     neurons: "3,144",
     accuracy: "0.49, 0.50 and 0.52",
-    typical: "25%",          // median reaction of the aimed-at model
-    random: "0.9%",          // random edit of the same size, aimed-at model
+    typical: "25%",          // median of the 30 examples on this page, aimed-at model
     strength: "12%",         // edit size relative to the clip's contrast
-    smoother: "36%",
-    mostOfSix: "59 of 60",
-    sameDesign: "6.5%",
-    otherDesign: "25%",
+    mostOfSix: "89 of 90",
     repeats: "5 to 7",
   };
-  // Hidden from, aimed at, hidden model, aimed-at model, third model, copies of model 1. Medians over 5 clips.
+  // 15 new scenes, 90 edits: median over scenes, 95% interval over scenes.
   const table = [
-    [1, 2, "0.6%", "28%", "1.3%", "0.7%"],
-    [1, 3, "0.5%", "25%", "1.5%", "0.8–0.9%"],
-    [2, 1, "0.6%", "15%", "5.5%", "6–8%"],
-    [2, 3, "0.6%", "26%", "2.3%", "1.8–2.2%"],
-    [3, 1, "0.6%", "16%", "7.5%", "5–10%"],
-    [3, 2, "0.6%", "27%", "1.8%", "1.6–2.0%"],
+    ["Model the edit is hidden from", "0.5%", "0.5–0.6%"],
+    ["Model the edit is aimed at", "21%", "8–38%"],
+    ["Aimed-at model, random edit of the same size", "1.3%", "0.1–1.4%"],
+    ["Aimed-at model, between retrained copies of one design", "7%", "4–8%"],
   ];
   const names = { cnn1: "Model 1", cnn2: "Model 2", cnn3: "Model 3", s17: "Copy A", s29: "Copy B", s41: "Copy C" };
   const percent = (v) => `${v < 10 ? v.toFixed(1) : Math.round(v)}%`;
@@ -90,26 +84,26 @@
 
     findings: {
       heading: "What we found",
-      lede: "A small edit can leave one model of the retina unmoved while another, about equally accurate, reacts strongly.",
+      lede: "Small movie edits make AI models of the same retinal cells disagree.",
       body: [
         `Several AI models were fitted to the same ${numbers.neurons} nerve cells in mouse retinas. The three published ones predict them about equally well (mean test correlation ${numbers.accuracy}) and largely agree on natural movies. All are convolutional neural networks.`,
-        `For each pair, we searched for a small change to a clip (${numbers.strength} of its contrast) that one model would ignore and the other would not. Scores are measured on nerve cells that were not used to build the edit.`,
-        `The model an edit was aimed at typically changed by about ${numbers.typical}. A random change of the same size and texture moves it by about ${numbers.random}. Smoother edits did more (median ${numbers.smoother}). The aimed-at model reacted the most of all six models in ${numbers.mostOfSix} cases.`,
+        `For each pair, we searched for a small change to a clip (${numbers.strength} of its contrast) that one model would ignore and the other would not. After finding the effect in the clips on this page, we repeated it on 15 new scenes. Scores are measured on nerve cells that were not used to build the edit.`,
       ],
-      columns: ["Edit hidden from → aimed at", "Hidden model", "Aimed-at model", "Third model", "Copies of Model 1"],
-      rows: table.map(([h, a, ...rest]) => [`${h} → ${a}`, ...rest]),
-      tableNote: "Median change over 5 clips; numbers in the first column are model numbers. 100% means as different as an unrelated clip.",
+      columns: ["Reaction, 15 new scenes", "Typical", "95% interval"],
+      rows: table,
+      tableNote: "Median over scenes. 100% means as different as another natural clip.",
       more: [
-        `Design matters more than the training run. Between retrained copies of one design the typical change is ${numbers.sameDesign}, against ${numbers.otherDesign} between designs.`,
-        `Five of six models usually ignore an edit, so the one that reacts is probably wrong. Only a real retina can settle that. Our estimate is that ${numbers.repeats} repeats of each clip could tell two models apart on the three best examples, if the predicted effect carries over to a new retina.`,
+        `The effect varies a lot: from 4% in the weakest scene to 100% in the strongest. The aimed-at model reacted the most of all six models in ${numbers.mostOfSix} edits. The other models usually reacted a little, not zero.`,
+        "A simpler, classic kind of retina model was moved about half as much by edits built against it (10%, against 19% for the typical network). It also predicts the nerve cells less well. Averaging all six networks helped somewhat (13%).",
+        `Which model is right? The models cannot tell us, because they learned from the same data. A real retina could. Our estimate is that ${numbers.repeats} repeats of each clip could tell two models apart on the three best examples, if the predicted effect carries over to a new retina.`,
       ],
       limitsHeading: "Limits",
       limits: [
         "No real retina has seen these edits. Everything here is what models predict.",
-        "Five clips, all from one 25-second movie.",
-        "“Looks natural” was judged by contrast, edges and spatial and temporal patterns, which can miss small artificial structure.",
-        "Small changes that fool neural networks are well known in image recognition, and pictures built this way from models of monkey visual cortex have been shown to real neurons. We found no earlier use for telling apart models of the same retinal neurons.",
-        "These are early results and the numbers may change.",
+        "All scenes come from one library of film clips. We could not confirm which of them Model 2 was trained on.",
+        "“Looks natural” was judged by contrast, edges and spatial and temporal patterns, which can miss small artificial structure. We have not tested how often people spot the edits.",
+        "Making models disagree on purpose is not a new idea: such pictures have been shown to neurons in monkey visual cortex (links below). We found no earlier use on models of the same retinal nerve cells.",
+        "These are early results that have not been peer reviewed.",
       ],
     },
 
@@ -121,7 +115,9 @@
         ". Recordings and movie: ", { text: "Höfling et al. 2024, eLife", href: "https://elifesciences.org/articles/86860" },
         ". The models and clips on this page are derived from openretina’s ",
         { text: "released checkpoints and data", href: "https://huggingface.co/datasets/open-retina/open-retina" },
-        " and are shared under the same licence, ", { text: "CC BY-SA 4.0", href: "https://creativecommons.org/licenses/by-sa/4.0/" }, ".",
+        " and are shared under the same licence, ", { text: "CC BY-SA 4.0", href: "https://creativecommons.org/licenses/by-sa/4.0/" },
+        ". Related work in monkey visual cortex: ", { text: "Prince et al. 2026", href: "https://www.biorxiv.org/content/10.64898/2026.08.16.745063v1.full" },
+        " and ", { text: "Cowley et al. 2023", href: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10690296/" }, ".",
       ],
     },
   };
