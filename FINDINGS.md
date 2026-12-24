@@ -2,21 +2,27 @@
 
 Newest first. Every entry says what was tested, what happened, and how sure we are.
 
-## Lead idea: do AI models of the same eye share blind spots?
+## Lead idea: when do AI models of the same eye stop agreeing?
 
-Three neural networks were fitted by the openretina project to the same 3,144 mouse retinal neurons. They predict those neurons about equally well (mean test correlation 0.49, 0.50 and 0.52 over all cells). All three are convolutional networks; "CNN 3" is the larger one, which openretina labels `gru` although its recurrent layer is switched off.
+Three neural networks were fitted by the openretina project to the same 3,144 mouse retinal neurons and predict them about equally well (mean test correlation 0.49, 0.50 and 0.52 over all cells). All are convolutional networks. "CNN 3" is the larger one, which openretina labels `gru` although its recurrent layer is switched off.
 
-**2026-12-24, pilot, 8 clips. Survived review, with limits.** An impostor clip was built from noise so that one network responds as if it were the original. 100% means "as different as an unrelated clip" (squared response change). Scored on neurons not used to build the impostor.
+An impostor is a clip changed so that one network barely notices. The question is whether the other networks notice. 100% means "as different as an unrelated clip" (squared response change), scored on neurons not used to build the impostor.
 
-| Built to fool | CNN 1 sees | CNN 2 sees | CNN 3 sees |
+**2026-12-24, 12 clips, scores recomputed independently.**
+
+| Impostor | The network it was built on | The other two networks | Same-size random change |
 |---|---:|---:|---:|
-| CNN 1 | 4% | 43% | 39% |
-| CNN 2 | 27% | 7% | 48% |
-| CNN 3 | 54% | 76% | 9% |
+| Movie-like, small change | 0.02% | 0.4% | 15% |
+| Movie-like, larger change | 0.1% | 1.7% | 59% |
+| Built from noise | 0.6% | 24% | 168% |
 
-The gap appeared for every one of the 8 clips. With a stricter reference (all seven other clips), the ranges are 3 to 7% for the network that was fooled and 21 to 67% for the others.
+**What this says.** On movie-like clips the networks share most of their blind spots: what fools one very nearly fools all. On noise-like clips they part ways. This replaces the pilot's simpler claim that each network has its own blind spots.
 
-Not yet known: whether two training runs of one design disagree just as much, and whether the effect holds for natural-looking clips. Transfer of such clips between models is an established method (human fMRI, mouse cortex); no earlier use on models of the same retinal neurons was found. Code: `pilots/twin-blind-spots/`. Review: `reviews/round-1.md`.
+**Training run or design?** Three fresh copies of CNN 1, trained from different random seeds, reached 0.66 test correlation (shipped: 0.68). On noise-built clips, other copies of the same design changed by 10% and other designs by 26%, in the same order for all 12 clips. The gap depends on direction, so "design" is not the whole story.
+
+**Limits.** All clips come from one 25-second movie. No real retina has seen the impostors. The movie-like clips were not built to split the networks, only to fool one, so a clip that is both natural-looking and divisive may still exist. That is the next test.
+
+The earlier 8-clip pilot is in `pilots/twin-blind-spots/`, the current test in `research/seed-control/`, and the review in `reviews/round-1.md`. Transfer of such clips between models is an established method (human fMRI, mouse cortex); no earlier use on models of the same retinal neurons was found.
 
 ## Did not hold up: model disagreement as a warning sign
 
