@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- The 1200 × 630 image shown when the page is shared. To rebuild ../card.png, see ../README.md. -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Share card</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1200px; height: 630px; padding: 44px 52px; background: #fcfcfb; color: #0b0b0b; font: 24px/1.35 system-ui, sans-serif; overflow: hidden; }
+  h1 { font-size: 54px; line-height: 1.1; letter-spacing: -.01em; }
+  main { display: grid; grid-template-columns: 682px 1fr; gap: 44px; margin-top: 34px; }
+  .pair { display: flex; gap: 20px; }
+  figure { width: 331px; }
+  canvas { width: 331px; height: 372px; border-radius: 10px; display: block; }
+  figcaption { font-size: 26px; font-weight: 600; margin-top: 10px; text-align: center; }
+  h2 { font-size: 28px; line-height: 1.25; margin-bottom: 20px; }
+  .bar { margin-bottom: 22px; }
+  .label { display: flex; justify-content: space-between; font-weight: 600; font-size: 26px; }
+  .track { height: 22px; background: #eae8e2; border-radius: 5px; }
+  .fill { height: 100%; background: #1f6dc9; border-radius: 0 5px 5px 0; }
+  .note { font-size: 20px; line-height: 1.35; color: #55544f; }
+</style>
+<h1>When models of the mouse retina disagree</h1>
+<main>
+  <div class="pair">
+    <figure><canvas id="original" width="16" height="18"></canvas><figcaption>Original</figcaption></figure>
+    <figure><canvas id="edited" width="16" height="18"></canvas><figcaption>Edited</figcaption></figure>
+  </div>
+  <div>
+    <h2>How much each AI model’s predictions changed</h2>
+    <div id="bars"></div>
+    <p class="note">Model predictions, typical example. 100% (full bar) is the average difference from other clips.</p>
+  </div>
+</main>
+<script>
+  (async () => {
+    const FRAME = 45, CHANNEL = 1, SIZE = 2 * 60 * 18 * 16; // ultraviolet, three quarters through
+    const get = async (f, type) => (await fetch(`../data/${f}`))[type]();
+    const manifest = await get("clips.json", "json");
+    const originals = new Int16Array(await get("originals.bin", "arrayBuffer")), edits = new Int8Array(await get("edits.bin", "arrayBuffer"));
+    // The example closest to the median, as in app.js.
+    const strength = (e) => e.scores[e.aimed], sorted = manifest.examples.map(strength).sort((a, b) => a - b);
+    const median = (sorted[14] + sorted[15]) / 2;
+    const example = [...manifest.examples].sort((a, b) => Math.abs(strength(a) - median) - Math.abs(strength(b) - median))[0];
+    for (const id of ["original", "edited"]) {
+      const context = document.getElementById(id).getContext("2d"), image = context.createImageData(16, 18);
+      for (let p = 0; p < 288; p++) {
+        const n = (CHANNEL * 60 + FRAME) * 288 + p;
+        const value = originals[example.clip * SIZE + n] * manifest.originalStep + (id === "edited" ? edits[example.block * SIZE + n] * example.editScale : 0);
+        const v = 255 * Math.min(1, Math.max(0, (value - manifest.lo[CHANNEL]) / (3.6 - manifest.lo[CHANNEL]))) ** 0.65;
+        image.data.set([v, v, v, 255], 4 * p);
+      }
+      context.putImageData(image, 0, 0);
+    }
+    document.getElementById("bars").innerHTML = manifest.models.map((id, i) => {
+      const v = example.scores[id];
+      return `<div class="bar"><div class="label"><span>Model ${i + 1}</span><span>${v < 10 ? v.toFixed(1) : Math.round(v)}%</span></div><div class="track"><div class="fill" style="width:${v}%"></div></div></div>`;
+    }).join("");
+    document.body.dataset.ready = "yes";
+  })();
+</script>
+</html>
