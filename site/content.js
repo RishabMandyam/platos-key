@@ -143,7 +143,7 @@
         " and are shared under the same licence, ", { text: "CC BY-SA 4.0", href: "https://creativecommons.org/licenses/by-sa/4.0/" },
         ". Related work in monkey visual cortex: ", { text: "Prince et al. 2026", href: "https://www.biorxiv.org/content/10.64898/2026.08.16.745063v1.full" },
         " and ", { text: "Cowley et al. 2023", href: "https://pmc.ncbi.nlm.nih.gov/articles/PMC10690296/" },
-        ". ", { text: "Code and full results", href: "https://github.com/RishabMandyam/platos-key" }, ".",
+        ". ", { text: "Code and full results", href: "https://github.com/RishabMandyam/retina-model-disagreement" }, ".",
       ],
     },
   };

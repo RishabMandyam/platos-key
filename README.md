@@ -2,7 +2,7 @@
 
 Small edits to a movie clip make AI models of the same mouse retinal cells disagree.
 
-**Try it:** https://rishabmandyam.github.io/platos-key/
+**Try it:** https://rishabmandyam.github.io/retina-model-disagreement/
 
 ![An original and an edited film frame that look almost the same, beside bars showing how much each model's predictions changed: 0.5%, 4.7% and 25%](site/card.png)
 
