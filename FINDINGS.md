@@ -6,24 +6,24 @@ Newest first. Every entry says what was tested, what happened, and how sure we a
 
 Several neural networks were fitted to the same 3,144 mouse retinal neurons. The three published ones predict those neurons about equally well (mean test correlation 0.49, 0.50 and 0.52 over all cells) and agree with each other on natural movies (about 0.9). All are convolutional networks. "CNN 3" is the larger one, which openretina labels `gru` although its recurrent layer is switched off. Three more are copies of CNN 1 that we retrained from different random seeds.
 
-Each edit was built to be hidden from one model and seen by another, at 12% of the clip's contrast. 100% means "as different as another natural clip" (squared response change), scored on neurons not used to build the edit.
+Each edit was built to be hidden from one model and seen by another, with its pixel RMS capped at 12% of each channel's contrast. Scores are squared response changes on 698 well-predicted neurons not used to build the edit, each scaled by its usual response variability. 100% is the average difference between the original and the other reference clips (14 others here, 4 others in the first test), and scores can go above it.
 
-**2026-12-24, 15 new scenes, 90 edits, scores recomputed independently.**
+**2026-12-24, 15 more excerpts from the same library, 90 edits, scores recomputed independently.** The excerpts were available for model selection for five of the six networks. The split for CNN 2 is unconfirmed.
 
-| Reaction | Median over scenes | 95% interval over scenes |
+| Predicted response change | Median over scenes | 95% scene-bootstrap interval |
 |---|---:|---:|
-| Model the edit is hidden from | 0.5% | 0.5 to 0.6% |
+| Model the edit is hidden from | 0.53% | 0.52 to 0.55% |
 | Model the edit is aimed at | 21% | 8 to 38% |
 | Aimed-at model, random edit of the same size | 1.3% | 0.1 to 1.4% |
-| Aimed-at model, between retrained copies of one design | 7% | 4 to 8% |
+| Aimed-at model, when both models are retrained copies of one design (separate searches) | 7% | 4 to 8% |
 
 The size of the effect depends heavily on the scene: scene medians run from 4% to 100%. The hidden model stayed below 1% in all 90 edits, and the aimed-at model moved more than 10% in 62 of 90. It reacted most of all six models in 89 of 90. The first test, on 5 other clips, gave a median of 25% and a strongest case of 111% against 0.5%.
 
 **What this says.** Models that look interchangeable on ordinary tests can disagree sharply about small changes. The other models usually react a little, not zero: all five stayed below 1% in only 10 of 90 edits. The vote of the other models does not show who is right, because they share training data and design. Only a real retina can settle that.
 
-**Two side results.** The classic, simpler kind of retina model (linear-nonlinear) was moved about half as much by edits built against it (10%, against 19% for the typical network), but it also predicts the neurons less well (0.40 against 0.69 on the well-fitted cells). Averaging all six networks helps somewhat (13%), even when the edit is built against the average.
+**Two side results.** The classic, simpler kind of retina model (linear-nonlinear) was moved about half as much by edits built against it (9.6%, against 19.5% for the typical network), but it also predicts the neurons less well (0.40 against 0.69 on the well-fitted cells). Averaging all six networks is not much of a defence: edits built against the average scored 13%, but in raw response units they moved it 96% as much as the typical single network.
 
-**Could it be settled?** Using the noise in the recorded repeats, about 5 to 7 repeats per clip should be enough to tell two models apart on the three best clips. This assumes the predicted change carries over to a new retina.
+**Could it be settled?** Using the noise in recorded repeats of the original clips, we estimate that 5 to 7 repeats of each version (original and edited) would tell two models apart in a typical recording, on three selected clips. This assumes the predicted change carries over to a new retina.
 
 **What is and is not new.** Building stimuli that make models disagree is an established idea. Prince et al. 2026 (bioRxiv 10.64898/2026.08.16.745063) showed such images to neurons in monkey visual cortex, and Cowley et al. 2023 (PMC10690296) showed adversarial images to monkey V4 neurons. New here, as far as we found: doing it for models of the same mouse retinal cells, with small capped edits to natural movies, one model held still, and controls for random edits, retraining, a classic model and averaging.
 
