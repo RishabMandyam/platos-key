@@ -33,6 +33,7 @@
   const failed = () => {
     $("status").hidden = false;
     $("status").textContent = TEXT.loadError;
+    $("findings").hidden = false;
   };
 
   let manifest, info, originals, edits, workers, random = null;
@@ -89,23 +90,41 @@
   const ranked = [...all].sort((a, b) => strength(b) - strength(a));
   const median = (strength(ranked[Math.floor((all.length - 1) / 2)]) + strength(ranked[Math.ceil((all.length - 1) / 2)])) / 2;
   const typical = [...all].sort((a, b) => Math.abs(strength(a) - median) - Math.abs(strength(b) - median))[0];
-  // The strongest comes first; the rest follow in a fixed mixed-up order.
-  const order = [ranked[0], ...all.filter((e) => e !== ranked[0]).sort((a, b) => ((a.block * 17) % 31) - ((b.block * 17) % 31))];
+  const kinds = new Map([[typical, "typical"], [ranked[0], "strongest"], [ranked[ranked.length - 1], "weakest"]]);
+  // A typical one comes first; the rest follow in a fixed mixed-up order.
+  const order = [typical, ...all.filter((e) => e !== typical).sort((a, b) => ((a.block * 17) % 31) - ((b.block * 17) % 31))];
 
   // ---------- pictures ----------
   let view = "grey";
   const TOP = [2.4, 3.6]; // brightest value shown for green and ultraviolet
   const shade = (v, c) => 255 * Math.pow(Math.min(1, Math.max(0, (v - manifest.lo[c]) / (TOP[c] - manifest.lo[c]))), 0.65);
   const screens = [];
-  const makeScreen = (container) => {
-    const screen = { container, canvases: [] };
+  const ids = new WeakMap(); // numbers each clip, so an unchanged picture is not redrawn
+  let lastId = 0;
+  // `version` names what is on screen, so the two light channels are not mistaken for two versions.
+  const makeScreen = (container, version, paintable = false) => {
+    const screen = { container, canvases: [], drawn: "" };
+    let labels, captions, frames;
     screen.layout = () => {
-      const labels = view === "grey" ? [TEXT.channels.green, TEXT.channels.uv] : [TEXT.channels.both];
-      screen.canvases = labels.map((label) => el("canvas", { width: W, height: H, role: "img", ariaLabel: label }));
-      container.replaceChildren(...screen.canvases.map((canvas, i) => el("figure", {}, canvas, el("figcaption", {}, labels[i]))));
+      labels = view === "grey" ? [TEXT.channels.green, TEXT.channels.uv] : [TEXT.channels.both];
+      screen.canvases = labels.map(() => el("canvas", { width: W, height: H }));
+      captions = labels.map(() => el("figcaption"));
+      frames = screen.canvases.map((canvas, i) => el("div", { className: "frame", role: paintable ? "application" : "img" },
+        canvas, ...(paintable ? [el("div", { className: "cursor" })] : [])));
+      if (paintable) frames.forEach((frame, i) => { frame.tabIndex = 0; frame.ariaLabel = TEXT.live.surface(labels[i]); });
+      container.replaceChildren(...frames.map((frame, i) => el("figure", {}, frame, captions[i])));
+      screen.drawn = "";
+      screen.name();
     };
+    screen.name = () => captions.forEach((caption, i) => {
+      caption.textContent = TEXT.game.caption(version(), labels[i]);
+      if (!paintable) frames[i].ariaLabel = caption.textContent;
+    });
     // With `reference`, draw the amplified difference from it instead of the clip.
     screen.draw = (clip, frame, reference) => {
+      const key = [ids.get(clip) ?? ids.set(clip, ++lastId).get(clip), frame, !!reference].join();
+      if (key === screen.drawn) return;
+      screen.drawn = key;
       const value = (p, c) => {
         const n = (c * T + frame) * FRAME + p;
         return reference
@@ -127,8 +146,10 @@
     screens.push(screen);
     return screen;
   };
-  const stage = makeScreen($("stage"));
-  const paintScreen = makeScreen($("canvasScreens"));
+  let shown = "original", held = false, shows = "clip";
+  const visible = () => (held ? (shown === "original" ? "edited" : "original") : shown);
+  const stage = makeScreen($("stage"), () => TEXT.game[visible()]);
+  const paintScreen = makeScreen($("canvasScreens"), () => TEXT.live[shows === "diff" ? "change" : "yours"], true);
 
   const segmented = (container, options, current, choose) => {
     const buttons = options.map(([value, label]) => {
@@ -143,6 +164,20 @@
   };
 
   // ---------- bars ----------
+  // The scale runs to 125% and only grows, in steps, if a score passes the end of it.
+  const scaleEnd = (scores) => {
+    const highest = Math.max(...scores);
+    return [125, 250, 500, 1000, 2500, 5000].find((end) => highest <= end) ?? highest;
+  };
+  const axis = (container) => {
+    const hundred = el("span", {}, "100%"), end = el("span", { className: "end" });
+    container.append(el("div", { className: "axis", ariaHidden: "true" }, el("span", { className: "start" }, "0"), hundred, end));
+    return (top) => {
+      hundred.style.left = `${10000 / top}%`;
+      hundred.hidden = top > 1000;
+      end.textContent = `${Math.round(top)}%`;
+    };
+  };
   const bar = (container) => {
     const name = el("strong"), tag = el("span", { className: "note" }), value = el("span", { className: "value" });
     const fill = el("div", { className: "fill" }), mark = el("div", { className: "mark" });
@@ -152,29 +187,32 @@
       el("div", { className: "track" }, fill, mark), note));
     return {
       name, tag, note,
-      set(score, top = 100) {
-        value.textContent = score === null ? "…" : TEXT.percent(score);
-        fill.style.width = score === null ? "0" : `${(100 * score) / top}%`;
+      set(score, top) {
+        value.textContent = TEXT.percent(score);
+        fill.style.width = `${(100 * score) / top}%`;
         mark.style.left = `${(100 * 100) / top}%`;
       },
     };
   };
   const answerBars = manifest.models.map(() => bar($("answerBars")));
+  const answerAxis = axis($("answerBars"));
   const copyBars = manifest.copies.map(() => bar($("copyBars")));
+  const copyAxis = axis($("copyBars"));
   const liveBars = manifest.models.map((id) => {
     const b = bar($("liveBars"));
     b.name.textContent = TEXT.names[id];
     return b;
   });
+  const liveAxis = axis($("liveBars"));
 
   // ---------- the question ----------
   const answers = new Map(); // example -> the visitor's answer
   let index = 0, example, original, edited, token = 0;
-  let shown = "original", held = false;
 
   const paintWhich = segmented($("which"), [["original", TEXT.game.original], ["edited", TEXT.game.edited]],
-    () => (held ? (shown === "original" ? "edited" : "original") : shown), (v) => { shown = v; });
-  const hold = (on) => { if (held !== on) { held = on; paintWhich(); } };
+    visible, (v) => { shown = v; stage.name(); });
+  $("which").ariaLabel = TEXT.game.which;
+  const hold = (on) => { if (held !== on) { held = on; paintWhich(); stage.name(); } };
   $("stage").onpointerdown = (e) => { if (e.target.tagName === "CANVAS") hold(true); };
   for (const type of ["pointerup", "pointercancel"]) addEventListener(type, () => hold(false));
   $("stage").onpointerleave = () => hold(false);
@@ -182,6 +220,7 @@
 
   const paintAnswers = segmented($("answers"), Object.entries(TEXT.game.answers),
     () => answers.get(example), (v) => { answers.set(example, v); reveal(); });
+  $("skip").onclick = () => { answers.set(example, "skip"); paintAnswers(); reveal(); };
 
   function show(i) {
     index = (i + order.length) % order.length;
@@ -191,11 +230,14 @@
     edited = addChange(edits, example, example.editScale);
     shown = "original";
     paintWhich();
+    stage.name();
     paintAnswers();
     paintLayer.fill(0);
     $("strength").value = 100;
     mixed = null;
-    $("exampleName").textContent = TEXT.game.example(index + 1, order.length);
+    const kind = kinds.get(example);
+    $("exampleName").textContent = TEXT.game.example(index + 1, order.length) + (kind ? ` (${TEXT.game.kinds[kind]})` : "");
+    $("skip").hidden = false;
     $("answer").hidden = true;
     $("live").hidden = true;
     $("locked").hidden = false;
@@ -211,7 +253,9 @@
     $("hint").textContent = "";
     $("youSaid").textContent = TEXT.game.youSaid[answers.get(current)];
     $("verdict").textContent = TEXT.game.verdict(current.hidden, scores[current.hidden], current.aimed, scores[current.aimed]);
-    const top = Math.max(100, ...Object.values(scores), ...manifest.copies.map((id) => current.scores[id]));
+    const top = scaleEnd([...Object.values(scores), ...manifest.copies.map((id) => current.scores[id])]);
+    answerAxis(top);
+    copyAxis(top);
     manifest.models.forEach((id, i) => {
       const b = answerBars[i];
       b.name.textContent = TEXT.names[id];
@@ -226,20 +270,23 @@
     });
     $("rank").textContent = TEXT.game.rank(ranked.indexOf(current) + 1, all.length);
     $("answer").hidden = false;
+    $("skip").hidden = true;
     $("findings").hidden = false;
     $("locked").hidden = true;
     $("live").hidden = false;
     update();
   }
 
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const jump = (target) => {
     show(order.indexOf(target));
-    $("game").scrollIntoView({ behavior: "smooth" });
+    $("exampleName").focus({ preventScroll: true }); // also announces the new example
+    $("game").scrollIntoView({ behavior: still ? "auto" : "smooth" });
   };
   $("prev").onclick = () => show(index - 1);
   $("next").onclick = () => show(index + 1);
   $("nextAfter").onclick = () => jump(order[(index + 1) % order.length]);
-  $("typical").onclick = () => jump(typical);
+  $("strongest").onclick = () => jump(ranked[0]);
   $("weakest").onclick = () => jump(ranked[ranked.length - 1]);
   $("prev").ariaLabel = TEXT.game.previous;
   $("next").ariaLabel = TEXT.game.next;
@@ -247,7 +294,7 @@
 
   // ---------- playground ----------
   const paintLayer = new Float32Array(C * FRAME);
-  let brush = "brighter", editKind = "aimed", shows = "clip", mixed = null, busy = false, dirty = false;
+  let brush = "brighter", editKind = "aimed", mixed = null, busy = false, dirty = false;
   const BRUSHES = { brighter: [1, 1], darker: [-1, -1], green: [1, -1], uv: [-1, 1] };
 
   function compose(change) {
@@ -275,10 +322,20 @@
     }
   };
 
+  // Tell screen readers the scores once they settle, not on every step of a slider.
+  let speaking;
+  const speak = (text) => {
+    clearTimeout(speaking);
+    speaking = setTimeout(() => { $("spoken").textContent = text; }, 700);
+  };
+
   // Recompute. While the models are busy, remember only that something changed.
   async function update() {
-    $("strengthValue").textContent = `${$("strength").value}%`;
+    $("strengthValue").textContent = TEXT.live.strengthValue($("strength").value);
+    $("strength").ariaValueText = $("strengthValue").textContent;
     if ($("live").hidden) return;
+    $("liveBars").classList.add("stale");
+    $("timing").textContent = TEXT.live.updating;
     if (busy) { dirty = true; return; }
     busy = true;
     try {
@@ -290,9 +347,14 @@
         mixed = compose(change);
         const { scores, ms } = await evaluate(example.clip, mixed);
         if (mine !== token) { dirty = !$("live").hidden; continue; }
-        const top = Math.max(100, ...Object.values(scores));
+        const top = scaleEnd(Object.values(scores));
+        liveAxis(top);
         manifest.models.forEach((id, i) => liveBars[i].set(scores[id], top));
-        $("timing").textContent = TEXT.live.timing(ms);
+        if (!dirty) {
+          $("liveBars").classList.remove("stale");
+          $("timing").textContent = TEXT.live.timing(ms);
+          speak(TEXT.live.spoken(manifest.models.map((id) => [id, scores[id]])));
+        }
       } while (dirty);
     } catch {
       failed();
@@ -301,7 +363,7 @@
   }
 
   segmented($("shows"), [["clip", TEXT.live.showClip], ["diff", TEXT.live.showDiff(GAIN)]], () => shows,
-    (v) => { shows = v; $("diffNote").hidden = v !== "diff"; });
+    (v) => { shows = v; $("diffNote").hidden = v !== "diff"; paintScreen.name(); });
   segmented($("editKinds"), [["aimed", TEXT.live.aimed], ["random", TEXT.live.random]], () => editKind,
     (v) => { editKind = v; update(); });
   segmented($("brushes"), Object.entries(TEXT.live.brushes), () => brush, (v) => { brush = v; });
@@ -311,17 +373,14 @@
   $("strength").oninput = update;
   $("clear").onclick = () => { paintLayer.fill(0); update(); };
 
-  let stroke = null;
-  const dab = (event) => {
-    const box = stroke.box;
-    const x = Math.floor(((event.clientX - box.left) / box.width) * W);
-    const y = Math.floor(((event.clientY - box.top) / box.height) * H);
+  // One dab: the chosen square and its four neighbours, each once per stroke.
+  const dab = (x, y, done) => {
     let changed = false;
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++) {
         const px = x + dx, py = y + dy, p = py * W + px;
-        if (Math.abs(dx) + Math.abs(dy) > 1 || px < 0 || px >= W || py < 0 || py >= H || stroke.done.has(p)) continue;
-        stroke.done.add(p);
+        if (Math.abs(dx) + Math.abs(dy) > 1 || px < 0 || px >= W || py < 0 || py >= H || done.has(p)) continue;
+        done.add(p);
         changed = true;
         for (let c = 0; c < C; c++)
           paintLayer[c * FRAME + p] = Math.max(-4, Math.min(4, paintLayer[c * FRAME + p] + 0.8 * BRUSHES[brush][c]));
@@ -329,29 +388,54 @@
     if (changed) update();
   };
   const surface = $("canvasScreens");
+  let stroke = null;
+  const drag = (event) => dab(
+    Math.floor(((event.clientX - stroke.box.left) / stroke.box.width) * W),
+    Math.floor(((event.clientY - stroke.box.top) / stroke.box.height) * H), stroke.done);
   surface.onpointerdown = (event) => {
     if (event.target.tagName !== "CANVAS") return;
     surface.setPointerCapture(event.pointerId);
     stroke = { box: event.target.getBoundingClientRect(), done: new Set() };
-    dab(event);
+    drag(event);
   };
-  surface.onpointermove = (event) => { if (stroke) dab(event); };
+  surface.onpointermove = (event) => { if (stroke) drag(event); };
   surface.onpointerup = surface.onpointercancel = () => { stroke = null; };
 
+  // The same with the keyboard: arrow keys move a square, Space or Enter paints.
+  const spot = { x: W / 2, y: H / 2 };
+  const moveCursor = () => surface.querySelectorAll(".cursor").forEach((cursor) => {
+    cursor.style.left = `${(100 * spot.x) / W}%`;
+    cursor.style.top = `${(100 * spot.y) / H}%`;
+  });
+  surface.addEventListener("focusin", moveCursor);
+  surface.onkeydown = (event) => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if (step) {
+      spot.x = Math.min(W - 1, Math.max(0, spot.x + step[0]));
+      spot.y = Math.min(H - 1, Math.max(0, spot.y + step[1]));
+      moveCursor();
+    } else if (event.key === " " || event.key === "Enter") dab(spot.x, spot.y, new Set());
+    else return;
+    event.preventDefault();
+  };
+
   // ---------- playback ----------
-  let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let playing = !still;
   let time = 0.5 * T, last = performance.now();
   const label = () => { $("play").textContent = playing ? TEXT.game.pause : TEXT.game.play; };
   $("play").onclick = () => { playing = !playing; label(); };
   label();
+  // Dragging the position slider pauses, so single frames can be compared.
+  $("frame").max = T - 1;
+  $("frame").ariaLabel = TEXT.game.frame;
+  $("frame").oninput = () => { playing = false; time = +$("frame").value; label(); };
   const tick = (now) => {
     if (playing) time = (time + (Math.min(100, now - last) / 1000) * manifest.fps * ($("slow").checked ? 0.2 : 1)) % T;
     last = now;
     const frame = Math.floor(time);
-    const which = held ? (shown === "original" ? "edited" : "original") : shown;
-    stage.draw(which === "original" ? original : edited, frame);
+    stage.draw(visible() === "original" ? original : edited, frame);
     if (!$("live").hidden) paintScreen.draw(mixed || original, frame, shows === "diff" ? original : null);
-    $("playhead").style.left = `calc(${(100 * frame) / (T - 1)}% - 2px)`;
+    if (playing) $("frame").value = frame;
     requestAnimationFrame(tick);
   };
 
