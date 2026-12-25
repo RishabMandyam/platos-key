@@ -29,7 +29,7 @@ If a result changes, edit `numbers`, `table` and the findings text in `content.j
   --virtual-time-budget=5000 --screenshot=site/card.png http://127.0.0.1:8765/tools/card.html
 ```
 
-If the site's address changes, update the three absolute links in `index.html`.
+If the site's address changes, update the three absolute links in `index.html` and the one in the main README.
 
 The retrained copies of CNN 1 are shown from stored scores; only the three published models run live.
 
